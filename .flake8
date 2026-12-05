@@ -1,0 +1,5 @@
+[flake8]
+max-line-length = 100
+exclude = .git,__pycache__,venv
+per-file-ignores =
+    seed_demo.py:E501

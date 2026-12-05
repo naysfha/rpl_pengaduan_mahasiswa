@@ -1,0 +1,9 @@
+.git
+.github
+tests
+docs
+venv
+__pycache__
+.pytest_cache
+.coverage
+*.db
