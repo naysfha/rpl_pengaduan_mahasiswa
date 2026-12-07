@@ -136,3 +136,97 @@ def lewat_sla(item, sekarang):
         return None
     return (f"Belum ditanggapi {hari} hari" if item["status"] == "Baru"
             else f"Tanpa pembaruan {hari} hari")
+
+# ---------- Statistik dashboard ----------
+def format_durasi(hari):
+    if hari is None:
+        return "-"
+    if hari < 1:
+        return f"{max(1, round(hari * 24))} jam"
+    return f"{hari:.1f}".replace(".", ",") + " hari"
+
+
+def statistik(items, selesai_map, sekarang, hari=7):
+    """Ringkasan untuk dashboard petugas. selesai_map: id tiket -> waktu terakhir Selesai."""
+    counts = {s: 0 for s in STATUS}
+    kategori = {k: 0 for k in KATEGORI}
+    per_hari, durasi = {}, []
+    for x in items:
+        counts[x["status"]] = counts.get(x["status"], 0) + 1
+        if x["kategori"] in kategori:
+            kategori[x["kategori"]] += 1
+        per_hari[x["tanggal"][:10]] = per_hari.get(x["tanggal"][:10], 0) + 1
+        if x["status"] == "Selesai" and selesai_map.get(x["id"]):
+            selisih = (datetime.strptime(selesai_map[x["id"]], FMT_WAKTU)
+                       - datetime.strptime(x["tanggal"], FMT_WAKTU))
+            durasi.append(selisih.total_seconds() / 86400)
+    hari_ini = datetime.strptime(sekarang, FMT_WAKTU)
+    tren = []
+    for i in range(hari - 1, -1, -1):
+        d = (hari_ini - timedelta(days=i)).date()
+        tren.append({"label": HARI[d.weekday()], "tgl": d.strftime("%d/%m"),
+                     "n": per_hari.get(d.isoformat(), 0)})
+    puncak = max(t["n"] for t in tren)
+    for t in tren:
+        t["persen"] = round(t["n"] / puncak * 100) if puncak else 0
+    total = len(items)
+    return {
+        "total": total, "counts": counts, "kategori": kategori, "tren": tren,
+        "rata_selesai": sum(durasi) / len(durasi) if durasi else None,
+        "persen_selesai": round(counts["Selesai"] / total * 100) if total else 0,
+        "terlambat": sum(1 for x in items if lewat_sla(x, sekarang)),
+    }
+
+
+# ---------- Tampilan untuk mahasiswa ----------
+_LABEL = {"Baru": "Pengaduan dikirim", "Diproses": "Sedang diproses petugas",
+          "Selesai": "Selesai ditangani"}
+
+
+def timeline(riwayat):
+    """Ubah riwayat status (urut waktu) menjadi langkah-langkah timeline.
+    Langkah yang sudah terjadi 'on'; langkah ke depan ditampilkan abu-abu."""
+    langkah, sebelumnya = [], None
+    for r in riwayat:
+        langkah.append({"label": _LABEL[r["status"]], "waktu": r["waktu"], "on": True,
+                        "link": False})
+        sebelumnya = r["status"]
+    if not riwayat:
+        return langkah
+    for a, b in zip(langkah, langkah[1:]):
+        a["link"] = b["on"]
+    for s in STATUS[STATUS.index(sebelumnya) + 1:]:
+        langkah.append({"label": _LABEL[s], "waktu": None, "on": False, "link": False})
+    if len(langkah) > len(riwayat):
+        langkah[len(riwayat) - 1]["link"] = False
+    return langkah
+
+
+# ---------- Pembatas percobaan (anti brute-force) ----------
+class RateLimiter:
+    """Blokir kunci (mis. alamat IP) setelah maks kegagalan dalam jendela detik."""
+
+    def _init_(self, maks, jendela, waktu=time.monotonic):
+        self.maks, self.jendela, self.waktu = maks, jendela, waktu
+        self._gagal, self._lock = {}, threading.Lock()
+
+    def _terbaru(self, kunci):
+        batas = self.waktu() - self.jendela
+        recent = [t for t in self._gagal.get(kunci, []) if t > batas]
+        if recent:
+            self._gagal[kunci] = recent
+        else:
+            self._gagal.pop(kunci, None)
+        return recent
+
+    def diblokir(self, kunci):
+        with self._lock:
+            return len(self._terbaru(kunci)) >= self.maks
+
+    def catat_gagal(self, kunci):
+        with self._lock:
+            self._gagal[kunci] = self._terbaru(kunci) + [self.waktu()]
+
+    def reset(self, kunci):
+        with self._lock:
+            self._gagal.pop(kunci, None)
