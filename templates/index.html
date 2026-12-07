@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="hero"><div class="wrap">
+  <div>
+    <h1>Ada masalah di kampus? Ambil nomor antreannya.</h1>
+    <p class="lead">Tulis pengaduanmu, simpan nomor tiketnya, lalu pantau sendiri kapan petugas memprosesnya.</p>
+    <ol class="steps"><li>Tulis pengaduan di tiket</li><li>Simpan nomor tiket yang muncul</li><li>Cek status dan tanggapan petugas dengan nomor tiket + NIM</li></ol>
+  </div>
+  <form class="ticket" id="buat" method="post" action="{{ url_for('tambah') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="stub"><div><small>Nomor tiketmu nanti</small><div class="num">{{ next_kode }}</div></div><span class="stamp">Tiket baru</span></div>
+    <div class="perf"></div>
+    <div class="tbody">
+      <div class="two-in"><div><label for="nama">Nama lengkap</label><input id="nama" name="nama" placeholder="Budi Santoso" maxlength="100" value="{{ form.get('nama', '') }}" required></div>
+        <div><label for="nim">NIM</label><input id="nim" name="nim" placeholder="A2011010001" maxlength="12" value="{{ form.get('nim', '') }}" required></div></div>
+      <label for="kategori">Kategori</label>
+      <select id="kategori" name="kategori">{% for k in kategori %}<option {{ 'selected' if form.get('kategori') == k }}>{{ k }}</option>{% endfor %}</select>
+      <label for="isi">Isi pengaduan</label><textarea id="isi" name="isi" placeholder="Ceritakan masalahnya dengan jelas: apa, di mana, dan kapan terjadinya (minimal 10 karakter)." maxlength="{{ maks_isi }}" required>{{ form.get('isi', '') }}</textarea>
+      <button class="btn w" type="submit">Ambil nomor tiket</button>
+      <p class="hint">NIM: satu huruf diikuti 7 sampai 11 angka. Maksimal {{ maks_aktif }} tiket aktif per NIM.</p>
+    </div>
+  </form>
+</div></header>
+
+<section class="bw" id="antrean"><div class="wrap"><div class="board">
+  <div class="bh"><b>Papan antrean</b><span>Total {{ total }} tiket. Hanya nomor yang tampil, isi pengaduan tetap privat.</span></div>
+  <div class="kpis">
+    <div><b>{{ counts['Baru'] + counts['Diproses'] }}</b><span>tiket aktif sekarang</span></div>
+    <div><b>{{ kinerja.selesai }}</b><span>rata-rata sampai selesai</span></div>
+  </div>
+  <div class="cols">
+    {% for s, lbl in [('Baru','Menunggu'),('Diproses','Sedang diproses'),('Selesai','Selesai')] %}
+    <div class="c-{{ s }}"><span class="lbl">{{ lbl }}</span><div class="bn">{{ counts[s] }}</div>
+      <div class="codes">{% for c in antrean[s] %}<span>{{ c }}</span>{% else %}<em>Belum ada</em>{% endfor %}</div></div>
+    {% endfor %}
+  </div>
+</div></div></section>
+
+<section class="sec tint" id="lacak" style="margin-top:88px"><div class="wrap split">
+  <div>
+    <h2>Cek tiketmu</h2>
+    <p>Masukkan nomor tiket dan NIM yang kamu pakai saat mengirim. Keduanya harus cocok.</p>
+    <form method="get" action="{{ url_for('index') }}#lacak">
+      <label for="kode">Nomor tiket</label><input id="kode" name="kode" value="{{ kode }}" placeholder="PGD-0001">
+      <label for="nim2">NIM</label><input id="nim2" name="nim" value="{{ nim }}" placeholder="A2011010001">
+      <button class="btn w" type="submit">Cek tiket</button>
+    </form>
+  </div>
+  <div>
+    {% for x in items %}
+    <article class="struk s-{{ x.status }}">
+      <div class="hd"><div class="num">{{ x.kode }}</div>
+        <div class="hd-r"><button type="button" class="btn s out" onclick="navigator.clipboard&&navigator.clipboard.writeText('{{ x.kode }}');this.textContent='Tersalin'">Salin nomor</button><span class="stamp">{{ x.status }}</span></div></div>
+      <div class="perf"></div>
+      <div class="sb">
+        <p class="who" style="margin:18px 0 0">{{ x.nama }} <span>{{ x.nim }}, kategori {{ x.kategori }}</span></p>
+        <p class="quote">{{ x.isi }}</p>
+        {% if x.posisi %}<div class="queue"><b>Antrean ke-{{ x.posisi }}</b> dari {{ x.menunggu }} tiket yang menunggu petugas. Rata-rata tiket selesai dalam {{ kinerja.selesai }}.</div>
+        {% elif x.status == 'Diproses' %}<div class="queue go"><b>Sedang ditangani petugas.</b> Pantau tanggapan petugas di bawah.</div>{% endif %}
+        <ul class="tl">
+          {% for t in x.timeline %}
+          <li class="{{ 'on' if t.on }} {{ 'link' if t.link }}">{{ t.label }}{% if t.waktu %}<small>{{ t.waktu }} WITA</small>{% endif %}</li>
+          {% endfor %}
+        </ul>
+        <div class="note"><b>Tanggapan petugas</b>{{ x.tanggapan or 'Belum ada tanggapan. Petugas akan menulisnya di sini.' }}</div>
+      </div>
+    </article>
+    {% else %}
+      {% if kode or nim %}<div class="empty">Tiket tidak ditemukan.<p>Periksa lagi nomor tiket (contoh PGD-0001) dan NIM-mu.</p></div>
+      {% else %}<div class="empty">Hasil pengecekan muncul di sini.<p>Isi nomor tiket dan NIM, lalu tekan Cek tiket.</p></div>{% endif %}
+    {% endfor %}
+  </div>
+</div></section>
+
+<section class="sec" id="faq"><div class="wrap split">
+  <h2>Pertanyaan yang sering muncul</h2>
+  <div>
+    <details class="q"><summary>Bagaimana cara melacak pengaduan?</summary><p>Pakai nomor tiket yang muncul setelah mengirim, misalnya PGD-0001, bersama NIM yang kamu isi di form.</p></details>
+    <details class="q"><summary>Apakah orang lain bisa membaca pengaduanku?</summary><p>Tidak. Papan antrean hanya menampilkan nomor tiket. Isi pengaduan hanya terbuka untuk pemilik tiket dan petugas.</p></details>
+    <details class="q"><summary>Apa saja tahapan pengaduanku?</summary><p>Baru (menunggu giliran), Diproses (sedang ditangani petugas), lalu Selesai dengan tanggapan petugas.</p></details>
+    <details class="q"><summary>Kenapa pengaduanku ditolak sebagai duplikat?</summary><p>Pengaduan yang sama persis dari NIM yang sama tidak bisa dikirim lagi selama tiket sebelumnya belum Selesai. Cek statusnya dengan nomor tiket lama.</p></details>
+    <details class="q"><summary>Nomor tiketku hilang, bagaimana?</summary><p>Hubungi petugas, sebutkan NIM dan isi pengaduanmu, lalu nomor tiket bisa dicarikan.</p></details>
+    <details class="q"><summary>Format NIM yang benar?</summary><p>Satu huruf diikuti 7 sampai 11 angka, contohnya A2011010001.</p></details>
+  </div>
+</div></section>
+{% endblock %}
