@@ -84,7 +84,8 @@ def init_db(conn):
         conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_pengaduan_kode ON pengaduan(kode)")
     except sqlite3.IntegrityError:  # data lama yang bentrok; jangan matikan aplikasi
         pass
-    
+
+
 def create_app(db_path=None, admin_password=None, csrf=True):
     env = os.environ
     app = Flask(__name__)
@@ -164,7 +165,7 @@ def create_app(db_path=None, admin_password=None, csrf=True):
         n = db().execute("SELECT COUNT(*) n FROM pengaduan").fetchone()["n"]
         return {"status": "ok", "lingkungan": "produksi" if produksi else "pengembangan",
                 "waktu": now() + " WITA", "tiket": n}
-        
+
 # ---------- Halaman mahasiswa ----------
     def ringkasan():
         """Angka + papan antrean langsung dari SQL (tanpa memuat isi pengaduan)."""
@@ -263,7 +264,7 @@ def create_app(db_path=None, admin_password=None, csrf=True):
             return render_index(form=request.form), 422
         flash(f"Pengaduan terkirim! Simpan kode tiketmu: {kode}", "ok")
         return redirect(url_for("index", kode=kode, nim=nim, _anchor="lacak"))
-    
+
     # ---------- Admin ----------
     @app.route("/admin/login", methods=["GET", "POST"])
     def login():
