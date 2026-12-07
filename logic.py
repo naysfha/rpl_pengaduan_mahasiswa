@@ -88,8 +88,6 @@ def nomor_kode(kode):
     return None
 
 # ---------- Aturan admin ----------
-
-
 def validate_update(lama, baru, tanggapan):
     """Aturan perubahan status oleh petugas. Mengembalikan daftar error."""
     tg = (tanggapan or "").strip()
@@ -140,8 +138,6 @@ def lewat_sla(item, sekarang):
             else f"Tanpa pembaruan {hari} hari")
 
 # ---------- Statistik dashboard ----------
-
-
 def format_durasi(hari):
     if hari is None:
         return "-"
@@ -205,12 +201,11 @@ def timeline(riwayat):
         langkah[len(riwayat) - 1]["link"] = False
     return langkah
 
-
 # ---------- Pembatas percobaan (anti brute-force) ----------
 class RateLimiter:
-    """Blokir kunci (mis. alamat IP) setelah maks kegagalan dalam jendela detik."""
+    """Blokir kunci (mis. alamat IP) setelah `maks` kegagalan dalam `jendela` detik."""
 
-    def _init_(self, maks, jendela, waktu=time.monotonic):
+    def __init__(self, maks, jendela, waktu=time.monotonic):
         self.maks, self.jendela, self.waktu = maks, jendela, waktu
         self._gagal, self._lock = {}, threading.Lock()
 
