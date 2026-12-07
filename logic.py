@@ -208,9 +208,9 @@ def timeline(riwayat):
 
 # ---------- Pembatas percobaan (anti brute-force) ----------
 class RateLimiter:
-    """Blokir kunci (mis. alamat IP) setelah maks kegagalan dalam jendela detik."""
+    """Blokir kunci (mis. alamat IP) setelah `maks` kegagalan dalam `jendela` detik."""
 
-    def _init_(self, maks, jendela, waktu=time.monotonic):
+    def __init__(self, maks, jendela, waktu=time.monotonic):
         self.maks, self.jendela, self.waktu = maks, jendela, waktu
         self._gagal, self._lock = {}, threading.Lock()
 
