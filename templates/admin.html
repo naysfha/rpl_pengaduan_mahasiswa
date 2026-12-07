@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Loket petugas{% endblock %}
+{% macro tautan(s=None) %}{{ url_for('admin', status=s or None, q=q or None, kategori=kat_f or None, telat='1' if hanya_telat else None) }}{% endmacro %}
+{% block content %}
+<header class="ops"><div class="wrap">
+  <h1>Loket petugas</h1><p>Tiket aktif diurutkan dari yang terlama. Proses satu per satu: Baru, Diproses, Selesai.</p>
+  <div class="tally">
+    <div><b>{{ counts['Baru'] }}</b><span>Menunggu</span></div>
+    <div><b>{{ counts['Diproses'] }}</b><span>Sedang diproses</span></div>
+    <div><b>{{ counts['Selesai'] }}</b><span>Selesai</span></div>
+    <div><b>{{ total }}</b><span>Total tiket</span></div>
+  </div>
+</div></header>
+
+<div class="wrap dash">
+  <div class="card">
+    <h3>Tiket masuk 7 hari terakhir</h3>
+    <div class="chart" role="img" aria-label="Grafik tiket masuk per hari">
+      {% for t in stat.tren %}
+      <div class="col"><span class="v">{{ t.n }}</span><i style="height:{{ [t.persen, 4]|max if t.n else 0 }}%"></i><span class="d">{{ t.label }}</span><span class="tg">{{ t.tgl }}</span></div>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="card">
+    <h3>Kinerja layanan</h3>
+    <dl class="perf2">
+      <div><dt>Rata-rata sampai selesai</dt><dd>{{ durasi }}</dd></div>
+      <div><dt>Tingkat penyelesaian</dt><dd>{{ stat.persen_selesai }}%</dd></div>
+      <div class="{{ 'bad' if telat }}"><dt>Tiket terlambat</dt><dd>{% if telat %}<a href="{{ url_for('admin', telat='1') }}">{{ telat }} tiket</a>{% else %}0{% endif %}</dd></div>
+    </dl>
+  </div>
+</div>
+
+<div class="wrap cols2">
+  <section>
+    <form class="find" method="get"><input name="q" value="{{ q }}" placeholder="Cari kode, nama, NIM, atau isi pengaduan" aria-label="Cari">
+      <select name="kategori" aria-label="Kategori" onchange="this.form.submit()"><option value="">Semua kategori</option>{% for k in kategori %}<option {{ 'selected' if k == kat_f }}>{{ k }}</option>{% endfor %}</select>
+      {% if st %}<input type="hidden" name="status" value="{{ st }}">{% endif %}{% if hanya_telat %}<input type="hidden" name="telat" value="1">{% endif %}</form>
+    <div class="tabs">
+      <a class="tab {{ 'on' if not st and not hanya_telat }}" href="{{ url_for('admin', q=q or None, kategori=kat_f or None) }}">Semua {{ total }}</a>
+      {% for s in status %}<a class="tab {{ 'on' if st == s }}" href="{{ url_for('admin', status=s, q=q or None, kategori=kat_f or None) }}">{{ s }} {{ counts[s] }}</a>{% endfor %}
+      <a class="tab {{ 'on' if hanya_telat }}" href="{{ url_for('admin', telat='1', q=q or None, kategori=kat_f or None) }}">Terlambat {{ telat }}</a>
+    </div>
+    {% for x in items %}
+    <article class="row3" id="t-{{ x.kode }}">
+      <div><div class="num">{{ x.kode or '-' }}</div><div class="meta">{{ x.kategori }}</div></div>
+      <div>
+        <div class="who">{{ x.nama }} <span class="meta">{{ x.nim }}</span></div>
+        <p class="quote">{{ x.isi }}</p><div class="meta">Masuk {{ x.tanggal }} WITA{% if x.diperbarui and x.diperbarui != x.tanggal %} &middot; Diperbarui {{ x.diperbarui }}{% endif %}</div>
+        <div class="flags">
+          {% if x.sla %}<span class="late">{{ x.sla }}</span>{% endif %}
+        </div>
+        <details class="t"><summary>Kelola tiket</summary>
+          <div class="manage">
+            <h4>Riwayat</h4>
+            <ol class="hist">{% for r in x.riwayat %}<li><b>{{ r.status }}</b> <span>{{ r.waktu }}</span>{% if r.catatan and loop.index > 1 %}<em>{{ r.catatan }}</em>{% endif %}</li>{% endfor %}</ol>
+
+            <h4>Ubah status dan tanggapan resmi</h4>
+            <form class="resp" method="post" action="{{ url_for('ubah_status', pid=x.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}">
+              <select name="status" aria-label="Status">{% for s in [x.status] + transisi[x.status]|list %}<option {{ 'selected' if s == x.status }}>{{ s }}</option>{% endfor %}</select>
+              <textarea name="tanggapan" maxlength="{{ maks_tanggapan }}" placeholder="Tanggapan resmi untuk mahasiswa (wajib untuk Selesai)" aria-label="Tanggapan">{{ x.tanggapan or '' }}</textarea>
+              <div><button class="btn s">Simpan</button></div>
+            </form>
+            <form method="post" action="{{ url_for('hapus', pid=x.id) }}" onsubmit="return confirm('Hapus tiket {{ x.kode }} beserta riwayatnya? Tidak bisa dibatalkan.')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}"><button class="del">Hapus tiket</button></form>
+          </div>
+        </details>
+      </div>
+      <span class="badge b-{{ x.status }}">{{ x.status }}</span>
+    </article>
+    {% else %}
+    <div class="empty" style="margin-top:20px">Belum ada pengaduan.<p>Tiket yang masuk akan tampil di sini.</p></div>
+    {% endfor %}
+  </section>
+  <aside class="aside">
+    <h3>Per kategori</h3>
+    <div class="k">{% for k, v in kat.items() %}<div><span>{{ k }}</span><span>{{ v }}</span></div>
+      <div class="bar"><i style="width:{{ (v / maxk * 100) if maxk else 0 }}%"></i></div>{% endfor %}</div>
+    <h3>Selesai {{ stat.persen_selesai }}%</h3>
+    <div class="bar"><i style="width:{{ stat.persen_selesai }}%;background:var(--green)"></i></div>
+  </aside>
+</div>
+{% endblock %}

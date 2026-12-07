@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Pengaduan Kampus{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--blue:#2f3dff;--ink:#11183c;--sun:#ffc933;--tint:#e9ecff;--mut:#586084;--bd:#cfd4f5;--green:#0b8a5a;--orange:#d9640a}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:72px;color-scheme:light}
+body{margin:0;font:400 1rem/1.6 'Hanken Grotesk',system-ui,sans-serif;color:var(--ink);background:#fff}
+h1,h2,h3,.disp{font-family:'Bricolage Grotesque',system-ui,sans-serif;font-weight:800;letter-spacing:-.025em;line-height:1.02;margin:0}
+a{color:inherit}.wrap{max-width:1140px;margin:auto;padding:0 24px}
+:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+/* nav */
+.nav{background:var(--blue);color:#fff;position:sticky;top:0;z-index:40}
+.nav .wrap{display:flex;align-items:center;gap:28px;height:64px}
+.brand{display:flex;align-items:center;gap:12px;font:800 1.3rem 'Bricolage Grotesque',sans-serif;letter-spacing:-.02em;text-decoration:none}
+.brand i{width:28px;height:19px;background:var(--sun);border-radius:3px;position:relative;display:block}
+.brand i:before,.brand i:after{content:"";position:absolute;top:5px;width:9px;height:9px;border-radius:50%;background:var(--blue)}
+.brand i:before{left:-4px}.brand i:after{right:-4px}
+.nav .l{color:#dfe3ff;text-decoration:none;font-weight:700;font-size:.92rem;background:none;border:0;font-family:inherit;cursor:pointer;padding:0}
+.nav .l:hover{color:#fff;text-decoration:underline;text-underline-offset:5px}.nav .sp{margin-left:auto}.nav form{margin:0}
+/* buttons */
+.btn{display:inline-block;font:700 1rem 'Hanken Grotesk',sans-serif;border:2.5px solid var(--ink);background:var(--sun);color:var(--ink);padding:13px 22px;border-radius:8px;box-shadow:4px 4px 0 var(--ink);cursor:pointer;text-decoration:none;transition:transform .12s,box-shadow .12s}
+.btn:hover{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--ink)}.btn:active{transform:translate(4px,4px);box-shadow:0 0 0 var(--ink)}
+.btn.w{width:100%;margin-top:18px}.btn.s{padding:8px 16px;font-size:.88rem;box-shadow:3px 3px 0 var(--ink)}.btn.out{background:#fff}
+/* toast */
+.toasts{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99;display:grid;gap:10px;width:min(92vw,460px)}
+.toast{background:var(--sun);border:2.5px solid var(--ink);box-shadow:4px 4px 0 var(--ink);border-radius:8px;padding:12px 16px;font-weight:700;animation:up .35s,out .4s 7s forwards}
+.toast.err{background:#ffd5da}
+@keyframes up{from{transform:translateY(16px);opacity:0}}@keyframes out{to{opacity:0;visibility:hidden}}
+@keyframes drop{from{transform:translateY(-36px) rotate(-3deg);opacity:0}}
+/* forms */
+label{display:block;font-weight:700;font-size:.88rem;margin:14px 0 6px}
+input,select,textarea{width:100%;font:inherit;padding:11px 13px;border:2px solid var(--ink);border-radius:6px;background:#fff;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:3px solid var(--sun);outline-offset:0;background:#fffdf0}
+textarea{min-height:96px;resize:vertical}.two-in{display:grid;grid-template-columns:1fr 1fr;gap:12px}.hint{font-size:.8rem;color:var(--mut);margin:8px 0 0}
+/* ticket (karcis) */
+.ticket{background:#fff;color:var(--ink);border:2.5px solid var(--ink);border-radius:12px;box-shadow:8px 8px 0 var(--ink);position:relative}
+.stub{padding:22px 26px 18px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.stub small{display:block;font-weight:700;color:var(--mut);font-size:.85rem}
+.num{font:800 3.6rem/.92 'Bricolage Grotesque',sans-serif;font-variation-settings:"wdth" 78;letter-spacing:-.02em}
+.perf{position:relative;border-top:3px dashed var(--ink)}
+.perf:before,.perf:after{content:"";position:absolute;top:-16px;width:30px;height:30px;border-radius:50%;background:var(--blue);border:2.5px solid transparent}
+.perf:before{left:-17px;border-right-color:var(--ink)}.perf:after{right:-17px;border-left-color:var(--ink)}
+.tbody{padding:8px 26px 26px}
+.stamp,.badge{display:inline-block;font:800 .95rem 'Bricolage Grotesque',sans-serif;text-transform:uppercase;letter-spacing:.06em;border:3px solid;padding:2px 11px;border-radius:5px;color:var(--blue);background:#fff}
+.stamp{transform:rotate(-8deg)}.s-Diproses .stamp,.b-Diproses{color:var(--orange)}.s-Selesai .stamp,.b-Selesai{color:var(--green)}
+.badge{font-size:.8rem;border-width:2.5px;padding:1px 9px}
+/* hero */
+.hero{background:var(--blue);color:#fff;padding:60px 0 120px}
+.hero .wrap{display:grid;grid-template-columns:1.05fr .95fr;gap:64px;align-items:center}
+.hero h1{font-size:clamp(2.8rem,6.2vw,5.3rem)}.lead{font-size:1.2rem;max-width:30rem;color:#e3e6ff;margin:22px 0 0}
+.steps{padding:0;margin:30px 0 0;list-style:none;display:grid;gap:12px;font-weight:700;counter-reset:s}
+.steps li{display:flex;gap:12px;align-items:center}
+.steps li:before{counter-increment:s;content:counter(s);width:28px;height:28px;border-radius:50%;background:var(--sun);color:var(--ink);display:grid;place-items:center;font-weight:800;font-size:.85rem;flex:none}
+.hero .ticket{animation:drop .7s cubic-bezier(.2,.8,.2,1)}
+/* board */
+.bw{margin-top:-64px;position:relative}
+.board{background:#fff;border:2.5px solid var(--ink);border-radius:14px;box-shadow:8px 8px 0 var(--ink)}
+.bh{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px 28px;border-bottom:2.5px solid var(--ink);font-weight:700}
+.bh b{font:800 1.3rem 'Bricolage Grotesque',sans-serif}.bh span{color:var(--mut);font-size:.9rem}
+.cols{display:grid;grid-template-columns:repeat(3,1fr)}.cols>div{padding:24px 28px;border-right:2.5px solid var(--ink)}.cols>div:last-child{border:0}
+.lbl{font-weight:700}.bn{font:800 5.2rem/1 'Bricolage Grotesque',sans-serif;font-variation-settings:"wdth" 78}
+.c-Baru .bn{color:var(--blue)}.c-Diproses .bn{color:var(--orange)}.c-Selesai .bn{color:var(--green)}
+.codes{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;min-height:30px}
+.codes span{font-weight:800;font-size:.8rem;border:2px solid var(--ink);border-radius:4px;padding:0 8px}.codes em{color:var(--mut);font-size:.85rem}
+/* sections */
+.sec{padding:88px 0}.tint{background:var(--tint)}.sec h2{font-size:clamp(2rem,4vw,3.1rem)}
+.split{display:grid;grid-template-columns:.8fr 1.2fr;gap:60px;align-items:start}.split p{color:var(--mut);max-width:26rem;margin:14px 0 0}
+.struk{background:#fff;border:2.5px solid var(--ink);border-radius:12px;box-shadow:8px 8px 0 var(--ink)}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:22px 26px}
+.sb{padding:6px 26px 26px}.who{font-weight:700}.who span{color:var(--mut);font-weight:500}.quote{margin:10px 0 0;font-size:1.05rem}
+.tl{list-style:none;margin:24px 0 0;padding:0}.tl li{position:relative;padding:0 0 20px 34px;color:var(--mut);font-weight:700}
+.tl li:before{content:"";position:absolute;left:0;top:3px;width:19px;height:19px;border-radius:50%;border:2.5px solid var(--bd);background:#fff}
+.tl li:after{content:"";position:absolute;left:8px;top:25px;bottom:2px;width:3px;background:var(--bd)}
+.tl li:last-child{padding-bottom:0}.tl li:last-child:after{display:none}
+.tl li.on{color:var(--ink)}.tl li.on:before{background:var(--ink);border-color:var(--ink)}.tl li.link:after{background:var(--ink)}
+.tl small{display:block;font-weight:500;color:var(--mut)}
+.note{border-left:6px solid var(--sun);background:#fff8dc;padding:12px 16px;margin-top:22px}.note b{display:block;font-size:.85rem}
+.empty{border:2.5px dashed var(--ink);border-radius:12px;padding:34px 28px;font-weight:700}.empty p{color:var(--mut);margin:6px 0 0;font-weight:400}
+details.q{border-top:2.5px solid var(--ink);padding:18px 0}details.q:last-child{border-bottom:2.5px solid var(--ink)}
+details.q summary{cursor:pointer;font:800 1.2rem 'Bricolage Grotesque',sans-serif;list-style:none;display:flex;justify-content:space-between;gap:16px}
+details.q summary:after{content:"+";font-size:1.5rem;line-height:1;color:var(--blue)}details.q[open] summary:after{content:"\2212"}
+details.q p{margin:10px 0 0;color:var(--mut);max-width:60ch}
+footer{background:var(--ink);color:#b9c1e4;padding:36px 0;font-size:.9rem}footer a{color:#fff}footer b{color:#fff;font-family:'Bricolage Grotesque',sans-serif;font-size:1.1rem}
+/* admin */
+.ops{background:var(--blue);color:#fff;padding:48px 0 40px}.ops h1{font-size:clamp(2.4rem,5vw,4.2rem)}.ops p{color:#e3e6ff;margin:10px 0 0}
+.tally{display:grid;grid-template-columns:repeat(4,1fr);margin-top:36px;border-top:2.5px solid rgba(255,255,255,.35)}
+.tally div{padding:18px 0 24px 24px;border-right:2.5px solid rgba(255,255,255,.35)}.tally div:first-child{padding-left:0}.tally div:last-child{border:0}
+.tally b{display:block;font:800 3.8rem/1 'Bricolage Grotesque',sans-serif;font-variation-settings:"wdth" 78}.tally span{font-weight:700;color:#dfe3ff}
+.cols2{display:grid;grid-template-columns:1fr 300px;gap:44px;padding:40px 24px 90px;align-items:start}
+.find{margin-bottom:14px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.tab{padding:5px 14px;border:2px solid var(--ink);border-radius:4px;font-weight:700;text-decoration:none;font-size:.88rem;background:#fff}.tab.on{background:var(--ink);color:#fff}
+.row3{display:grid;grid-template-columns:150px 1fr auto;gap:22px;padding:22px 0;border-bottom:2px solid var(--bd);align-items:start}
+.row3 .num{font-size:2rem;white-space:nowrap}.meta{color:var(--mut);font-size:.85rem;font-weight:700}
+details.t{margin-top:12px}details.t summary{display:inline-block;cursor:pointer;font-weight:700;border:2px solid var(--ink);border-radius:5px;padding:3px 12px;font-size:.85rem;list-style:none}
+details.t[open] summary{background:var(--ink);color:#fff}
+.resp{margin-top:12px;display:grid;gap:10px;max-width:540px}.resp select{width:auto}
+.late{display:inline-block;margin-top:8px;background:#ffd5da;color:#8a1226;border:2px solid #c0213a;border-radius:5px;padding:1px 9px;font-size:.8rem;font-weight:800}
+.del{margin-top:10px;border:0;background:none;color:#c0213a;font:700 .85rem 'Hanken Grotesk',sans-serif;text-decoration:underline;cursor:pointer;padding:0}
+.aside{position:sticky;top:84px;border:2.5px solid var(--ink);border-radius:12px;padding:22px;box-shadow:6px 6px 0 var(--ink)}
+.aside h3{font-size:1.2rem;margin-bottom:12px}.k{margin:0 0 22px}.k div{display:flex;justify-content:space-between;font-weight:700;font-size:.9rem;margin-top:10px}
+.bar{height:14px;background:var(--tint);border:2px solid var(--ink);border-radius:3px;margin-top:4px}.bar i{display:block;height:100%;background:var(--blue)}
+.pgb{background:var(--blue);padding:70px 0 100px}.login{max-width:430px;margin:auto}
+@media(max-width:900px){.hero .wrap,.split,.cols2{grid-template-columns:1fr}.hero{padding-bottom:100px}.cols{grid-template-columns:1fr}
+.cols>div{border-right:0;border-bottom:2.5px solid var(--ink)}.nav .hide{display:none}.tally{grid-template-columns:1fr 1fr}.tally div:nth-child(2){border-right:0}
+.row3{grid-template-columns:1fr}.aside{position:static}.sec{padding:64px 0}.two-in{grid-template-columns:1fr}}
+/* fitur lanjutan */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:2.5px solid var(--ink);background:#fffbe9}
+.kpis div{padding:14px 28px;border-right:2.5px solid var(--ink)}.kpis div:last-child{border:0}
+.kpis b{display:block;font:800 1.9rem/1.1 'Bricolage Grotesque',sans-serif}.kpis span{font-size:.82rem;color:var(--mut);font-weight:700}
+.hd-r{display:flex;align-items:center;gap:14px}
+.queue{margin-top:18px;border:2.5px solid var(--ink);border-radius:8px;padding:10px 14px;background:var(--tint);font-size:.95rem}.queue.go{background:#ffe9d2}
+.chat{margin-top:26px}.chat h3{font-size:1.25rem;margin-bottom:10px}
+.msg{max-width:86%;padding:9px 13px;border:2px solid var(--ink);border-radius:10px;margin:8px 0;font-size:.95rem;white-space:pre-line}
+.msg small{display:block;font-weight:700;color:var(--mut);font-size:.75rem;margin-bottom:2px}
+.msg.petugas{background:var(--tint)}.msg.mahasiswa{background:#fff8dc;margin-left:auto}
+.chat form{margin-top:12px}.chat.flat{margin-top:6px}
+.rate{margin-top:26px;border-top:2.5px dashed var(--ink);padding-top:20px}
+.stars{font-size:1.5rem;color:#e0a800;letter-spacing:2px;line-height:1.2}.stars span{color:var(--bd)}.stars.sm{font-size:1rem;margin-top:8px;display:inline-block}
+.starpick{display:inline-flex;flex-direction:row-reverse;gap:2px;margin:8px 0 6px}
+.starpick input{position:absolute;opacity:0;width:1px;height:1px}
+.starpick label{font-size:2.1rem;line-height:1;margin:0;cursor:pointer;color:var(--bd)}
+.starpick input:checked~label,.starpick label:hover,.starpick label:hover~label{color:#e0a800}
+.starpick input:focus-visible+label{outline:3px solid var(--ink);border-radius:4px}
+/* dashboard admin */
+.dash{display:grid;grid-template-columns:1.3fr 1fr;gap:28px;margin-top:-22px;position:relative;padding-bottom:0}
+.card{background:#fff;border:2.5px solid var(--ink);border-radius:12px;box-shadow:6px 6px 0 var(--ink);padding:20px 24px}.card h3{font-size:1.15rem;margin-bottom:14px}
+.chart{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;align-items:end;height:150px}
+.chart .col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:3px;font-size:.78rem;font-weight:700}
+.chart .col i{display:block;width:100%;background:var(--blue);border:2px solid var(--ink);border-radius:4px 4px 0 0;min-height:0}.chart .col i[style*="height:0%"]{border:0;border-bottom:2px solid var(--ink)}
+.chart .v{font-family:'Bricolage Grotesque',sans-serif;font-size:1rem}.chart .tg{color:var(--mut);font-weight:500;font-size:.7rem}
+.perf2{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:12px 18px}.perf2 div{border-left:5px solid var(--sun);padding-left:10px}.perf2 .bad{border-color:#c0213a}
+.perf2 dt{font-size:.78rem;font-weight:700;color:var(--mut)}.perf2 dd{margin:0;font:800 1.6rem/1.2 'Bricolage Grotesque',sans-serif}.perf2 dd small{font-size:.8rem;color:var(--mut)}
+.find{display:flex;gap:10px}.find select{width:auto;flex:none}
+.flags{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.late.new{background:#fff3b0;color:#5c4600;border-color:#d9a400}.late.re{background:var(--tint);color:var(--blue);border-color:var(--blue)}
+.manage{margin-top:14px;border:2.5px solid var(--ink);border-radius:10px;padding:6px 18px 18px;background:#fff}.manage h4{margin:16px 0 6px;font:800 1rem 'Bricolage Grotesque',sans-serif}
+.hist{margin:0;padding-left:20px;font-size:.88rem}.hist span{color:var(--mut)}.hist em{display:block;color:var(--mut)}
+@media(max-width:900px){.kpis{grid-template-columns:1fr}.kpis div{border-right:0;border-bottom:2.5px solid var(--ink)}.dash{grid-template-columns:1fr;margin-top:24px}.find{flex-wrap:wrap}.msg{max-width:100%}}
+@media(max-width:560px){.perf2{grid-template-columns:1fr}.hd-r{flex-direction:column;align-items:flex-end;gap:8px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style></head><body>
+<nav class="nav"><div class="wrap">
+  <a class="brand" href="{{ url_for('index') }}"><i></i>Pengaduan Kampus</a>
+  {% if request.endpoint == 'index' %}<a class="l hide" href="#antrean">Papan antrean</a><a class="l hide" href="#lacak">Cek tiket</a><a class="l hide" href="#faq">Pertanyaan</a>{% endif %}
+  <span class="sp"></span>
+  {% if session.get('admin') %}<a class="l" href="{{ url_for('admin') }}">Loket petugas</a>
+  <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="l">Keluar</button></form>
+  {% else %}<a class="l" href="{{ url_for('login') }}">Masuk petugas</a>{% endif %}
+</div></nav>
+<div class="toasts">{% for c, m in get_flashed_messages(with_categories=true) %}<div class="toast {{ c }}">{{ m }}</div>{% endfor %}</div>
+{% block content %}{% endblock %}
+<footer><div class="wrap"><b>Pengaduan Kampus</b><br>Proyek UAS DevOps, dibangun dengan Flask, SQLite, Docker, dan GitHub Actions.</div></footer>
+</body></html>

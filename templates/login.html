@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Masuk petugas{% endblock %}
+{% block content %}
+<div class="pgb"><div class="wrap">
+  <form class="ticket login" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="stub"><div><small>Khusus petugas</small><div class="num" style="font-size:2.6rem">Loket</div></div><span class="stamp">Staf</span></div>
+    <div class="perf"></div>
+    <div class="tbody"><label for="pw">Kata sandi</label><input id="pw" type="password" name="password" autofocus required>
+      <button class="btn w" type="submit">Masuk ke loket</button></div>
+  </form>
+</div></div>
+{% endblock %}
