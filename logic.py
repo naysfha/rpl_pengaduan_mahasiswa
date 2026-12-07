@@ -88,6 +88,8 @@ def nomor_kode(kode):
     return None
 
 # ---------- Aturan admin ----------
+
+
 def validate_update(lama, baru, tanggapan):
     """Aturan perubahan status oleh petugas. Mengembalikan daftar error."""
     tg = (tanggapan or "").strip()
@@ -138,6 +140,8 @@ def lewat_sla(item, sekarang):
             else f"Tanpa pembaruan {hari} hari")
 
 # ---------- Statistik dashboard ----------
+
+
 def format_durasi(hari):
     if hari is None:
         return "-"
@@ -202,6 +206,8 @@ def timeline(riwayat):
     return langkah
 
 # ---------- Pembatas percobaan (anti brute-force) ----------
+
+
 class RateLimiter:
     """Blokir kunci (mis. alamat IP) setelah `maks` kegagalan dalam `jendela` detik."""
 
