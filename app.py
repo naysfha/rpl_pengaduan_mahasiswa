@@ -263,3 +263,115 @@ def create_app(db_path=None, admin_password=None, csrf=True):
             return render_index(form=request.form), 422
         flash(f"Pengaduan terkirim! Simpan kode tiketmu: {kode}", "ok")
         return redirect(url_for("index", kode=kode, nim=nim, _anchor="lacak"))
+    
+    # ---------- Admin ----------
+    @app.route("/admin/login", methods=["GET", "POST"])
+    def login():
+        if request.method == "POST":
+            ip = request.remote_addr
+            if login_limiter.diblokir(ip):
+                flash("Terlalu banyak percobaan masuk. Coba lagi 5 menit lagi.", "err")
+                return render_template("login.html"), 429
+            pw = request.form.get("password", "").encode()
+            if hmac.compare_digest(pw, app.config["ADMIN_PASSWORD"].encode()):
+                login_limiter.reset(ip)
+                session.clear()  # sesi baru setelah login
+                session["admin"] = True
+                session.permanent = True
+                return redirect(url_for("admin"))
+            login_limiter.catat_gagal(ip)
+            flash("Password salah", "err")
+            return render_template("login.html"), 401
+        if session.get("admin"):
+            return redirect(url_for("admin"))
+        return render_template("login.html")
+
+    @app.post("/admin/logout")
+    def logout():
+        session.clear()
+        return redirect(url_for("index"))
+
+    def kembali_admin(kode=None):
+        """Kembali ke halaman admin yang sama (filter terjaga) dan melompat ke tiket terkait."""
+        tujuan = request.form.get("next", "")
+        if not tujuan.startswith("/admin") or tujuan.startswith("//"):
+            tujuan = url_for("admin")
+        tujuan = tujuan.rstrip("?")
+        return redirect(tujuan + (f"#t-{kode}" if kode else ""))
+
+    @app.get("/admin")
+    @admin_required
+    def admin():
+        q = request.args.get("q", "").strip()
+        st = request.args.get("status", "")
+        st = st if st in logic.STATUS else ""
+        kat_f = request.args.get("kategori", "")
+        kat_f = kat_f if kat_f in logic.KATEGORI else ""
+        hanya_telat = request.args.get("telat") == "1"
+        conn, sekarang = db(), now()
+        semua = [dict(r) for r in conn.execute("SELECT * FROM pengaduan")]
+        selesai_map = {r["pengaduan_id"]: r["w"] for r in conn.execute(
+            "SELECT pengaduan_id, MAX(waktu) w FROM riwayat WHERE status='Selesai' "
+            "GROUP BY pengaduan_id")}
+        stat = logic.statistik(semua, selesai_map, sekarang)
+        items = logic.urutkan_admin(logic.filter_items(semua, q, st, kat_f))
+        for x in items:
+            x["sla"] = logic.lewat_sla(x, sekarang)
+        if hanya_telat:
+            items = [x for x in items if x["sla"]]
+        riwayat = defaultdict(list)
+        for r in conn.execute("SELECT * FROM riwayat ORDER BY id"):
+            riwayat[r["pengaduan_id"]].append(dict(r))
+        for x in items:
+            x["riwayat"] = riwayat[x["id"]]
+        kat = stat["kategori"]
+        return render_template("admin.html", items=items, q=q, st=st, kat_f=kat_f,
+                               hanya_telat=hanya_telat, stat=stat, total=stat["total"],
+                               counts=stat["counts"], status=logic.STATUS, kat=kat,
+                               kategori=logic.KATEGORI, telat=stat["terlambat"],
+                               durasi=logic.format_durasi(stat["rata_selesai"]),
+                               maxk=max(kat.values()) if kat else 0,
+                               maks_tanggapan=logic.MAKS_TANGGAPAN)
+
+    @app.post("/status/<pid>")
+    @admin_required
+    def ubah_status(pid):
+        baru = request.form.get("status", "")
+        tg = request.form.get("tanggapan", "").strip()
+        conn = db()
+        with transaksi(conn):
+            row = conn.execute("SELECT kode, status FROM pengaduan WHERE id=?", (pid,)).fetchone()
+            if row is None:
+                abort(404)
+            errors = logic.validate_update(row["status"], baru, tg)
+            if not errors:
+                waktu = now()
+                conn.execute("UPDATE pengaduan SET status=?, tanggapan=?, diperbarui=? WHERE id=?",
+                             (baru, tg, waktu, pid))
+                if baru != row["status"]:  # catat di riwayat hanya jika status berubah
+                    conn.execute("INSERT INTO riwayat (pengaduan_id,status,catatan,waktu) "
+                                 "VALUES (?,?,?,?)", (pid, baru, tg, waktu))
+        if errors:
+            flash(errors[0], "err")
+        else:
+            flash(f"{row['kode']} diperbarui: {baru}", "ok")
+        return kembali_admin(row["kode"])
+
+    @app.post("/hapus/<pid>")
+    @admin_required
+    def hapus(pid):
+        conn = db()
+        row = conn.execute("SELECT kode FROM pengaduan WHERE id=?", (pid,)).fetchone()
+        if row is None:
+            abort(404)
+        conn.execute("DELETE FROM pengaduan WHERE id=?", (pid,))  # riwayat ikut terhapus
+        flash(f"Tiket {row['kode']} dihapus", "ok")
+        return kembali_admin()
+
+    return app
+
+
+app = create_app()
+
+if __name__ == "__main__":
+    app.run(debug=os.environ.get("FLASK_DEBUG") == "1")
