@@ -164,3 +164,102 @@ def create_app(db_path=None, admin_password=None, csrf=True):
         n = db().execute("SELECT COUNT(*) n FROM pengaduan").fetchone()["n"]
         return {"status": "ok", "lingkungan": "produksi" if produksi else "pengembangan",
                 "waktu": now() + " WITA", "tiket": n}
+        
+# ---------- Halaman mahasiswa ----------
+    def ringkasan():
+        """Angka + papan antrean langsung dari SQL (tanpa memuat isi pengaduan)."""
+        conn = db()
+        counts = {s: 0 for s in logic.STATUS}
+        for r in conn.execute("SELECT status, COUNT(*) n FROM pengaduan GROUP BY status"):
+            if r["status"] in counts:
+                counts[r["status"]] = r["n"]
+        antrean = {}
+        for s in logic.STATUS:
+            # antrean: yang terlama paling depan; Selesai: yang terbaru paling depan
+            urut = "DESC" if s == "Selesai" else "ASC"
+            rows = conn.execute("SELECT kode FROM pengaduan WHERE status=? ORDER BY no " + urut +
+                                " LIMIT 8", (s,))
+            antrean[s] = [r["kode"] for r in rows]
+        nilai = conn.execute("SELECT nilai FROM counter WHERE nama='kode'").fetchone()["nilai"]
+        rata = conn.execute(
+            "SELECT AVG(julianday(r.w) - julianday(p.tanggal)) d FROM pengaduan p "
+            "JOIN (SELECT pengaduan_id, MAX(waktu) w FROM riwayat WHERE status='Selesai' "
+            "GROUP BY pengaduan_id) r ON r.pengaduan_id = p.id "
+            "WHERE p.status='Selesai'").fetchone()
+        kinerja = {"selesai": logic.format_durasi(rata["d"])}
+        return sum(counts.values()), counts, antrean, logic.format_kode(nilai + 1), kinerja
+
+    def render_index(form=None, item=None, kode="", nim=""):
+        total, counts, antrean, next_kode, kinerja = ringkasan()
+        return render_template("index.html", items=[item] if item else [], kode=kode, nim=nim,
+                               kinerja=kinerja, total=total, counts=counts, kategori=logic.KATEGORI,
+                               antrean=antrean, next_kode=next_kode, form=form or {},
+                               maks_aktif=logic.MAX_AKTIF_PER_NIM, maks_isi=logic.MAKS_ISI)
+
+    def cari_tiket(kode, nim):
+        """Tiket milik mahasiswa (kode + NIM cocok) dengan batas tebakan salah; None jika gagal."""
+        ip = request.remote_addr
+        if lacak_limiter.diblokir(ip):
+            flash("Terlalu banyak percobaan yang salah. Coba lagi beberapa menit lagi.", "err")
+            return None
+        row = db().execute("SELECT * FROM pengaduan WHERE kode=? AND nim=?",
+                           (kode.strip().upper(), nim.strip().upper())).fetchone()
+        if row is None:
+            lacak_limiter.catat_gagal(ip)
+        return row
+
+    def detail_tiket(row):
+        """Data lengkap satu tiket untuk halaman mahasiswa."""
+        conn, item = db(), dict(row)
+        riwayat = conn.execute("SELECT status, waktu FROM riwayat WHERE pengaduan_id=? "
+                               "ORDER BY id", (row["id"],)).fetchall()
+        item["timeline"] = logic.timeline([dict(r) for r in riwayat])
+        item["posisi"] = item["menunggu"] = None
+        if row["status"] == "Baru":  # nomor antrean di depan petugas
+            item["menunggu"] = conn.execute("SELECT COUNT(*) FROM pengaduan WHERE status='Baru'"
+                                            ).fetchone()[0]
+            item["posisi"] = conn.execute("SELECT COUNT(*) FROM pengaduan WHERE status='Baru' "
+                                          "AND no < ?", (row["no"],)).fetchone()[0] + 1
+        return item
+
+    @app.get("/")
+    def index():
+        kode = request.args.get("kode", "").strip().upper()
+        nim = request.args.get("nim", "").strip().upper()
+        item = None
+        if kode and nim:  # kode tiket + NIM harus cocok
+            row = cari_tiket(kode, nim)
+            item = detail_tiket(row) if row else None
+        return render_index(item=item, kode=kode, nim=nim)
+
+    @app.post("/tambah")
+    def tambah():
+        d = {k: request.form.get(k, "") for k in ("nama", "nim", "kategori", "isi")}
+        errors = logic.validate(d)
+        kode = nim = None
+        if not errors:
+            nim = d["nim"].strip().upper()
+            d = {**d, "nim": nim, "nama": logic.rapikan(d["nama"]), "isi": d["isi"].strip()}
+            conn = db()
+            with transaksi(conn):  # cek aturan + ambil nomor + simpan = satu langkah utuh
+                tersimpan = conn.execute("SELECT nim, isi, status FROM pengaduan WHERE nim=?",
+                                         (nim,)).fetchall()
+                errors = logic.check_aturan([dict(r) for r in tersimpan], d)
+                if not errors:
+                    conn.execute("UPDATE counter SET nilai = nilai + 1 WHERE nama='kode'")
+                    n = conn.execute("SELECT nilai FROM counter "
+                                     "WHERE nama='kode'").fetchone()["nilai"]
+                    kode, waktu, pid = logic.format_kode(n), now(), uuid.uuid4().hex
+                    conn.execute(
+                        "INSERT INTO pengaduan (id,kode,no,nama,nim,kategori,isi,status,tanggal,"
+                        "diperbarui) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                        (pid, kode, n, d["nama"], nim, d["kategori"], d["isi"], "Baru",
+                         waktu, waktu))
+                    conn.execute("INSERT INTO riwayat (pengaduan_id,status,waktu) VALUES (?,?,?)",
+                                 (pid, "Baru", waktu))
+        if errors:  # tampilkan ulang form beserta isiannya, jangan suruh mengetik dari nol
+            for e in errors:
+                flash(e, "err")
+            return render_index(form=request.form), 422
+        flash(f"Pengaduan terkirim! Simpan kode tiketmu: {kode}", "ok")
+        return redirect(url_for("index", kode=kode, nim=nim, _anchor="lacak"))
